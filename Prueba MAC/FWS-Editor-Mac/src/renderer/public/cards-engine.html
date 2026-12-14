@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1080, height=1920, initial-scale=1.0" />
+  <title>FWS Broadcast Cards Engine v2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Playfair+Display:ital,wght@0,700;1,700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <style>
+    :root {
+      --card-bg: rgba(14, 11, 26, 0.84);
+      --card-border: 1px solid rgba(168, 85, 247, 0.42);
+      --card-shadow: 0 28px 60px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+      --card-radius: 22px;
+      --card-blur: blur(20px);
+      --text-primary: #F8FAFC;
+      --text-secondary: #C4B5FD;
+      --accent: #A855F7;
+      --accent-pop: #38BDF8;
+      --font-display: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-body: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    [data-theme="cyber-glass"] {
+      --card-bg: rgba(15, 11, 30, 0.82);
+      --card-border: 1px solid rgba(168, 85, 247, 0.48);
+      --card-shadow: 0 26px 54px rgba(0, 0, 0, 0.52), 0 0 28px rgba(56, 189, 248, 0.14);
+      --card-radius: 22px;
+      --accent: #9333EA;
+      --accent-pop: #38BDF8;
+    }
+
+    [data-theme="editorial-vox"] {
+      --card-bg: rgba(18, 13, 29, 0.94);
+      --card-border: 1.5px solid rgba(168, 85, 247, 0.65);
+      --card-shadow: 0 24px 48px rgba(0, 0, 0, 0.56), 6px 6px 0px rgba(126, 34, 206, 0.65);
+      --card-radius: 12px;
+      --card-blur: blur(8px);
+      --accent: #A855F7;
+      --accent-pop: #FACC15;
+      --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
+    }
+
+    [data-theme="tactile-paper"] {
+      --card-bg: rgba(248, 245, 255, 0.96);
+      --card-border: 1px solid rgba(91, 33, 182, 0.18);
+      --card-shadow: 0 22px 44px rgba(15, 10, 30, 0.32), 0 1px 0 rgba(255, 255, 255, 0.9) inset;
+      --card-radius: 12px;
+      --card-blur: blur(6px);
+      --text-primary: #1E1035;
+      --text-secondary: #5B21B6;
+      --accent: #7C3AED;
+      --accent-pop: #EC4899;
+      --font-display: 'Space Mono', 'Consolas', monospace;
+      --font-body: 'Inter', 'Segoe UI', sans-serif;
+    }
+
+    [data-theme="minimal-pro"] {
+      --card-bg: rgba(10, 7, 20, 0.68);
+      --card-border: 1px solid rgba(255, 255, 255, 0.18);
+      --card-shadow: 0 20px 44px rgba(0, 0, 0, 0.42);
+      --card-radius: 26px;
+      --card-blur: blur(18px);
+      --text-primary: #F8FAFC;
+      --text-secondary: #DDD6FE;
+      --accent: #C084FC;
+      --accent-pop: #F472B6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: transparent !important;
+      overflow: hidden;
+      font-family: var(--font-body);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      width: 1080px;
+      height: 1920px;
+      position: relative;
+    }
+
+    /* Zona segura superior: nunca tapa ojos ni subtítulos */
+    .card-slot {
+      position: absolute;
+      top: 156px;
+      width: 470px;
+      background: var(--card-bg);
+      border: var(--card-border);
+      box-shadow: var(--card-shadow);
+      border-radius: var(--card-radius);
+      backdrop-filter: var(--card-blur);
+      -webkit-backdrop-filter: var(--card-blur);
+      padding: 28px 30px;
+      opacity: 0;
+      transform: translateY(26px) scale(0.94);
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+      overflow: hidden;
+    }
+
+    .pos-left { left: 56px; }
+    .pos-right { right: 56px; }
+    .pos-center-back { left: 90px; width: 900px; top: 136px; }
+
+    body[data-aspect="16:9"] {
+      width: 1920px;
+      height: 1080px;
+    }
+    body[data-aspect="16:9"] .card-slot {
+      top: 76px;
+      width: 520px;
+    }
+    body[data-aspect="16:9"] .pos-left { left: 72px; }
+    body[data-aspect="16:9"] .pos-right { right: 72px; }
+    body[data-aspect="16:9"] .pos-center-back {
+      left: 360px;
+      width: 1200px;
+      top: 64px;
+    }
+
+    .sheen-sweep {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 42%;
+      left: -50%;
+      background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.14) 50%, transparent 100%);
+      pointer-events: none;
+    }
+
+    .eyebrow {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent-pop);
+      margin-bottom: 10px;
+    }
+
+    /* 1. METRIC HERO */
+    .metric-value {
+      font-family: var(--font-display);
+      font-size: 86px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      line-height: 0.98;
+      color: var(--text-primary);
+      margin-bottom: 12px;
+    }
+    .metric-track {
+      width: 100%;
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    [data-theme="tactile-paper"] .metric-track {
+      background: rgba(91, 33, 182, 0.12);
+    }
+    .metric-fill {
+      width: 100%;
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-pop));
+      transform-origin: left center;
+      transform: scaleX(0);
+    }
+    .metric-caption {
+      font-size: 22px;
+      font-weight: 500;
+      line-height: 1.3;
+      color: var(--text-secondary);
+    }
+
+    /* 2. TREND CHART */
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .chart-title { font-size: 23px; font-weight: 700; letter-spacing: -0.01em; }
+    .chart-badge {
+      font-size: 28px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent-pop);
+      flex-shrink: 0;
+    }
+    .chart-svg { width: 100%; height: 150px; overflow: visible; display: block; }
+    .chart-labels {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      opacity: 0.88;
+    }
+
+    /* 3. VS SPLIT */
+    .vs-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: stretch;
+      gap: 16px;
+      text-align: center;
+    }
+    .vs-box {
+      padding: 20px 18px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      position: relative;
+    }
+    [data-theme="tactile-paper"] .vs-box {
+      background: rgba(124, 58, 237, 0.06);
+      border-color: rgba(88, 28, 135, 0.16);
+    }
+    .vs-box.winner {
+      border-color: var(--accent-pop);
+      background: rgba(168, 85, 247, 0.16);
+    }
+    .vs-win-tag {
+      display: inline-block;
+      margin-bottom: 6px;
+      padding: 2px 9px;
+      border-radius: 99px;
+      background: var(--accent-pop);
+      color: #0D0B14;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .vs-pill {
+      align-self: center;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 800;
+      padding: 10px 15px;
+      border-radius: 99px;
+      font-size: 18px;
+      letter-spacing: 0.04em;
+    }
+
+    /* 4. STEP LIST */
+    .step-title { font-size: 24px; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 16px; }
+    .step-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 13px 16px;
+      margin-bottom: 10px;
+      border-radius: 14px;
+      background: rgba(168, 85, 247, 0.11);
+      border-left: 4px solid var(--accent-pop);
+      font-size: 20px;
+      font-weight: 600;
+      opacity: 0;
+      transform: translateX(-16px);
+    }
+    [data-theme="tactile-paper"] .step-item {
+      background: rgba(124, 58, 237, 0.09);
+    }
+    .step-item:last-child { margin-bottom: 0; }
+    .step-num {
+      font-variant-numeric: tabular-nums;
+      font-weight: 800;
+      color: var(--accent-pop);
+    }
+
+    /* 5. QUOTE CALLOUT */
+    .quote-wrap {
+      display: flex;
+      gap: 18px;
+      align-items: stretch;
+    }
+    .quote-bar {
+      width: 5px;
+      flex-shrink: 0;
+      border-radius: 99px;
+      background: linear-gradient(180deg, var(--accent-pop), var(--accent));
+      transform-origin: top center;
+      transform: scaleY(0);
+    }
+    .quote-headline {
+      font-family: var(--font-display);
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.18;
+      margin-bottom: 10px;
+    }
+    .quote-body {
+      font-size: 20px;
+      line-height: 1.38;
+      color: var(--text-secondary);
+    }
+  </style>
+</head>
+<body data-theme="cyber-glass" data-aspect="9:16">
+  <div id="stage"></div>
+
+  <script>
+    const stage = document.getElementById('stage');
+    const VALID_THEMES = new Set(['cyber-glass', 'editorial-vox', 'tactile-paper', 'minimal-pro']);
+    const VALID_POSITIONS = new Set(['left', 'right', 'center-back']);
+
+    let cachedKey = '';
+    let cachedEl = null;
+    let cachedCoords = [];
+    let cachedLineLen = 0;
+
+    function escapeHtml(value) {
+      return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function clamp01(v) {
+      return v < 0 ? 0 : v > 1 ? 1 : v;
+    }
+
+    function easeOutExpo(t) {
+      const p = clamp01(t);
+      return p === 1 ? 1 : 1 - Math.pow(2, -10 * p);
+    }
+
+    function easeOutCubic(t) {
+      const p = clamp01(t);
+      return 1 - Math.pow(1 - p, 3);
+    }
+
+    function easeInCubic(t) {
+      const p = clamp01(t);
+      return p * p * p;
+    }
+
+    function easeOutBack(t, overshoot) {
+      const p = clamp01(t) - 1;
+      const s = overshoot == null ? 1.3 : overshoot;
+      return p * p * ((s + 1) * p + s) + 1;
+    }
+
+    function setTheme(themeName) {
+      const safe = VALID_THEMES.has(themeName) ? themeName : 'cyber-glass';
+      document.body.setAttribute('data-theme', safe);
+    }
+
+    function setAspectRatio(aspectRatio) {
+      const safe = aspectRatio === '16:9' ? '16:9' : '9:16';
+      document.body.setAttribute('data-aspect', safe);
+    }
+
+    function clear() {
+      cachedKey = '';
+      cachedEl = null;
+      cachedCoords = [];
+      cachedLineLen = 0;
+      stage.innerHTML = '';
+    }
+
+    function interpolatePolylinePoint(coords, progress) {
+      if (!coords || coords.length === 0) return { x: 10, y: 120 };
+      if (coords.length === 1 || progress <= 0) return coords[0];
+      if (progress >= 1) return coords[coords.length - 1];
+      let total = 0;
+      const segLens = [];
+      for (let i = 1; i < coords.length; i++) {
+        const len = Math.hypot(coords[i].x - coords[i - 1].x, coords[i].y - coords[i - 1].y);
+        segLens.push(len);
+        total += len;
+      }
+      if (total <= 0) return coords[0];
+      let dist = total * progress;
+      for (let i = 0; i < segLens.length; i++) {
+        if (dist <= segLens[i] || i === segLens.length - 1) {
+          const frac = segLens[i] > 0 ? clamp01(dist / segLens[i]) : 1;
+          return {
+            x: coords[i].x + (coords[i + 1].x - coords[i].x) * frac,
+            y: coords[i].y + (coords[i + 1].y - coords[i].y) * frac
+          };
+        }
+        dist -= segLens[i];
+      }
+      return coords[coords.length - 1];
+    }
+
+    function buildCardDom(card) {
+      stage.innerHTML = '';
+      cachedCoords = [];
+      cachedLineLen = 0;
+      const el = document.createElement('div');
+      const pos = VALID_POSITIONS.has(card.position) ? card.position : 'right';
+      el.className = `card-slot pos-${pos}`;
+      const d = card.data || {};
+      const sheen = `<div class="sheen-sweep" id="sheen-sweep"></div>`;
+
+      if (card.template === 'metric_hero') {
+        el.innerHTML = `${sheen}
+          <div class="eyebrow">${escapeHtml(d.eyebrow || '')}</div>
+          <div class="metric-value">${escapeHtml(d.prefix || '')}<span id="num-counter">0</span>${escapeHtml(d.suffix || '')}</div>
+          <div class="metric-track"><div class="metric-fill" id="metric-fill"></div></div>
+          <div class="metric-caption">${escapeHtml(d.caption || '')}</div>
+        `;
+      } else if (card.template === 'trend_chart') {
+        const pts = Array.isArray(d.points) && d.points.length >= 2 ? d.points.map(Number) : [12, 34, 65, 95];
+        const max = Math.max(...pts);
+        const min = Math.min(...pts);
+        cachedCoords = pts.map((p, i) => ({
+          x: (i / (pts.length - 1)) * 360 + 10,
+          y: 132 - ((p - min) / (max - min || 1)) * 102
+        }));
+        const linePts = cachedCoords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+        const areaPts = `10,145 ${linePts} 370,145`;
+        const labels = Array.isArray(d.labels) && d.labels.length > 0
+          ? `<div class="chart-labels">${d.labels.slice(0, 6).map((lbl) => `<span>${escapeHtml(lbl)}</span>`).join('')}</div>`
+          : '';
+        el.innerHTML = `${sheen}
+          <div class="chart-header">
+            <div class="chart-title">${escapeHtml(d.title || '')}</div>
+            <div class="chart-badge">${escapeHtml(d.highlight_value || '')}</div>
+          </div>
+          <svg class="chart-svg" viewBox="0 0 380 150">
+            <defs>
+              <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--accent-pop)" stop-opacity="0.34" />
+                <stop offset="100%" stop-color="var(--accent-pop)" stop-opacity="0.0" />
+              </linearGradient>
+            </defs>
+            <polygon id="trend-area" fill="url(#trendGrad)" points="${areaPts}" style="opacity:0;" />
+            <polyline id="trend-line" fill="none" stroke="var(--accent-pop)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" points="${linePts}" />
+            <circle id="trend-dot" r="7" fill="#FFFFFF" stroke="var(--accent-pop)" stroke-width="3.5" cx="${cachedCoords[0].x}" cy="${cachedCoords[0].y}" style="opacity:0;" />
+          </svg>
+          ${labels}
+        `;
+      } else if (card.template === 'vs_split') {
+        const leftWin = d.winner === 'left';
+        const rightWin = d.winner === 'right';
+        el.innerHTML = `${sheen}
+          <div class="vs-grid">
+            <div class="vs-box ${leftWin ? 'winner' : ''}" id="vs-left">
+              ${leftWin ? '<div class="vs-win-tag">✓ Mejor</div>' : ''}
+              <div style="font-size:24px;font-weight:800;margin-bottom:6px;">${escapeHtml(d.left_label || '')}</div>
+              <div style="font-size:18px;color:var(--text-secondary);">${escapeHtml(d.left_sub || '')}</div>
+            </div>
+            <div class="vs-pill" id="vs-pill">VS</div>
+            <div class="vs-box ${rightWin ? 'winner' : ''}" id="vs-right">
+              ${rightWin ? '<div class="vs-win-tag">✓ Mejor</div>' : ''}
+              <div style="font-size:24px;font-weight:800;margin-bottom:6px;">${escapeHtml(d.right_label || '')}</div>
+              <div style="font-size:18px;color:var(--text-secondary);">${escapeHtml(d.right_sub || '')}</div>
+            </div>
+          </div>
+        `;
+      } else if (card.template === 'step_list') {
+        const items = Array.isArray(d.items) ? d.items.slice(0, 4) : [];
+        const itemsHtml = items.map((it, idx) =>
+          `<div class="step-item" id="step-${idx}"><span class="step-num">0${idx + 1}</span><span>${escapeHtml(it && it.text ? it.text : '')}</span></div>`
+        ).join('');
+        el.innerHTML = `${sheen}<div class="step-title">${escapeHtml(d.title || '')}</div>${itemsHtml}`;
+      } else if (card.template === 'quote_callout') {
+        el.innerHTML = `${sheen}
+          <div class="quote-wrap">
+            <div class="quote-bar" id="quote-bar"></div>
+            <div style="min-width:0;flex:1;">
+              <div class="eyebrow">${escapeHtml(d.tag || '')}</div>
+              <div class="quote-headline">${escapeHtml(d.headline || '')}</div>
+              <div class="quote-body">${escapeHtml(d.body || '')}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      stage.appendChild(el);
+      const line = document.getElementById('trend-line');
+      if (line && typeof line.getTotalLength === 'function') {
+        cachedLineLen = line.getTotalLength() || 1;
+        line.style.strokeDasharray = String(cachedLineLen);
+      }
+      return el;
+    }
+
+    function applyDeterministicFrame(card, elapsedSec) {
+      if (!cachedEl) return;
+      const durationSec = Math.max(1.5, Number(card.duration_sec) || 3.0);
+      const t = Math.max(0, Number(elapsedSec) || 0);
+      const exitStart = Math.max(1.1, durationSec - 0.36);
+
+      let opacity = 1;
+      let translateY = 0;
+      let scale = 1;
+      let blurPx = 0;
+
+      if (t < 0.48) {
+        const pExp = easeOutExpo(t / 0.48);
+        opacity = clamp01(t / 0.24);
+        translateY = 26 * (1 - pExp);
+        scale = 0.94 + 0.06 * pExp;
+        blurPx = t < 0.28 ? 6 * (1 - clamp01(t / 0.28)) : 0;
+      } else if (t >= exitStart) {
+        const pExit = easeInCubic((t - exitStart) / 0.36);
+        opacity = Math.max(0, 1 - pExit);
+        translateY = -18 * pExit;
+        scale = 1 - 0.04 * pExit;
+        blurPx = 4 * pExit;
+      }
+
+      cachedEl.style.opacity = opacity.toFixed(4);
+      cachedEl.style.transform = `translateY(${translateY.toFixed(2)}px) scale(${scale.toFixed(4)})`;
+      cachedEl.style.filter = blurPx > 0.15 ? `blur(${blurPx.toFixed(2)}px)` : 'none';
+
+      const sheen = document.getElementById('sheen-sweep');
+      if (sheen) {
+        const sp = clamp01((t - 0.18) / 0.78);
+        sheen.style.left = `${(-50 + sp * 195).toFixed(1)}%`;
+        sheen.style.opacity = t >= 0.18 && t <= 0.96 ? '1' : '0';
+      }
+
+      const d = card.data || {};
+      if (card.template === 'metric_hero') {
+        const numEl = document.getElementById('num-counter');
+        const fillEl = document.getElementById('metric-fill');
+        const p = easeOutExpo(t / 1.0);
+        if (numEl) {
+          const targetVal = Number(d.value) || 0;
+          numEl.textContent = String(Math.round(targetVal * p));
+        }
+        if (fillEl) {
+          const barP = easeOutExpo((t - 0.08) / 0.85);
+          fillEl.style.transform = `scaleX(${barP.toFixed(4)})`;
+        }
+      } else if (card.template === 'trend_chart') {
+        const line = document.getElementById('trend-line');
+        const area = document.getElementById('trend-area');
+        const dot = document.getElementById('trend-dot');
+        const p = t <= 0.16 ? 0 : easeOutCubic((t - 0.16) / 1.15);
+        if (line) {
+          const len = cachedLineLen || line.getTotalLength() || 1;
+          line.style.strokeDasharray = String(len);
+          line.style.strokeDashoffset = String((len * (1 - p)).toFixed(2));
+        }
+        if (area) {
+          area.style.opacity = (p * 0.95).toFixed(3);
+        }
+        if (dot) {
+          const pt = interpolatePolylinePoint(cachedCoords, p);
+          dot.setAttribute('cx', pt.x.toFixed(1));
+          dot.setAttribute('cy', pt.y.toFixed(1));
+          dot.style.opacity = t > 0.16 ? '1' : '0';
+        }
+      } else if (card.template === 'vs_split') {
+        const boxes = [
+          { id: 'vs-left', delay: 0.04 },
+          { id: 'vs-pill', delay: 0.14 },
+          { id: 'vs-right', delay: 0.22 }
+        ];
+        boxes.forEach((b) => {
+          const el = document.getElementById(b.id);
+          if (!el) return;
+          const local = clamp01((t - b.delay) / 0.34);
+          const pB = easeOutBack(local, 1.25);
+          el.style.opacity = local.toFixed(4);
+          el.style.transform = `scale(${(0.88 + 0.12 * pB).toFixed(4)})`;
+        });
+      } else if (card.template === 'step_list') {
+        const items = Array.isArray(d.items) ? d.items.slice(0, 4) : [];
+        items.forEach((it, idx) => {
+          const itemEl = document.getElementById(`step-${idx}`);
+          if (!itemEl) return;
+          const delay = it && typeof it.at_offset === 'number' ? it.at_offset : idx * 0.4;
+          const localT = t - delay;
+          if (localT <= 0) {
+            itemEl.style.opacity = '0';
+            itemEl.style.transform = 'translateX(-16px)';
+          } else {
+            const pLin = clamp01(localT / 0.4);
+            const pBack = easeOutBack(pLin, 1.3);
+            itemEl.style.opacity = pLin.toFixed(4);
+            itemEl.style.transform = `translateX(${(-16 * (1 - pBack)).toFixed(2)}px)`;
+          }
+        });
+      } else if (card.template === 'quote_callout') {
+        const bar = document.getElementById('quote-bar');
+        if (bar) {
+          const p = easeOutExpo((t - 0.08) / 0.55);
+          bar.style.transform = `scaleY(${p.toFixed(4)})`;
+        }
+      }
+    }
+
+    function seekFrame(card, elapsedSec, aspectRatio) {
+      if (aspectRatio) {
+        setAspectRatio(aspectRatio);
+      }
+      if (!card) {
+        clear();
+        return;
+      }
+      const key = JSON.stringify([card.id, card.template, card.position, card.data]);
+      if (key !== cachedKey || !cachedEl) {
+        cachedKey = key;
+        cachedEl = buildCardDom(card);
+      }
+      applyDeterministicFrame(card, elapsedSec);
+    }
+
+    function renderCard(card) {
+      if (!card) {
+        clear();
+        return;
+      }
+      seekFrame(card, 0.7, document.body.getAttribute('data-aspect'));
+    }
+
+    window.ViralEngine = {
+      setTheme,
+      setAspectRatio,
+      clear,
+      renderCard,
+      seekFrame
+    };
+  </script>
+</body>
+</html>
